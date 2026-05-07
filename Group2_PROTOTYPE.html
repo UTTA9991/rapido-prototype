@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rapido Relay & Shield</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 15px;
+        }
+
+        .phone {
+            width: 375px;
+            height: 812px;
+            background: #fff;
+            border-radius: 50px;
+            overflow: hidden;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7);
+            border: 12px solid #1a1a1a;
+            position: relative;
+        }
+
+        .home-indicator {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 130px;
+            height: 4px;
+            background: #1a1a1a;
+            border-radius: 2px;
+            z-index: 101;
+        }
+
+        .notch {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 170px;
+            height: 28px;
+            background: #1a1a1a;
+            border-radius: 0 0 30px 30px;
+            z-index: 100;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        .status-bar {
+            height: 50px;
+            background: #1a1a1a;
+            color: #fff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 16px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-left {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .status-right {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .battery {
+            width: 24px;
+            height: 12px;
+            border: 1px solid #fff;
+            border-radius: 2px;
+            padding: 1px;
+            display: flex;
+            align-items: center;
+        }
+
+        .battery-fill {
+            height: 100%;
+            background: #fff;
+            width: 90%;
+            border-radius: 1px;
+        }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        .content::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .content::-webkit-scrollbar-thumb {
+            background: #FFD520;
+        }
+
+        /* ===== SCREEN 1 ===== */
+        .s1-header {
+            background: #1a1a1a;
+            color: #FFD520;
+            padding: 14px 16px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+
+        .s1-content {
+            padding: 16px;
+            padding-bottom: 120px;
+        }
+
+        .card {
+            background: #f9f9f9;
+            padding: 20px;
+            margin-bottom: 16px;
+            border-radius: 16px;
+        }
+
+        .route {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .route-item {
+            text-align: center;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .icon {
+            font-size: 40px;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .time {
+            font-size: 14px;
+            font-weight: 800;
+            color: #1a1a1a;
+            line-height: 1.2;
+        }
+
+        .label {
+            font-size: 10px;
+            color: #888;
+            margin-top: 3px;
+            line-height: 1.2;
+        }
+
+        .arrow {
+            font-size: 18px;
+            color: #FFD520;
+            margin: 0 -6px;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding-top: 12px;
+        }
+
+        .summary-item {
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 9px;
+            color: #888;
+            margin-bottom: 4px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .summary-value {
+            font-size: 16px;
+            font-weight: 800;
+            color: #1a1a1a;
+        }
+
+        .summary-value.yellow {
+            color: #FFD520;
+        }
+
+        .pricing {
+            background: #f0f0f0;
+            padding: 16px;
+            border-radius: 14px;
+            margin-bottom: 16px;
+        }
+
+        .pricing-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #1a1a1a;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .pricing-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .map-box {
+            width: 100%;
+            height: 160px;
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            background: #e0e0e0;
+        }
+
+        .badge {
+            background: #E8F5E9;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+            color: #2E7D32;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .footer-text {
+            font-size: 11px;
+            color: #999;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        /* ===== SCREEN 2 ===== */
+        .s2-progress {
+            background: #1a1a1a;
+            color: #fff;
+            padding: 10px 16px;
+            order: 10;
+        }
+
+        .progress-label {
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #FFD520;
+            width: 75%;
+        }
+
+        .progress-eta {
+            font-size: 9px;
+            color: #aaa;
+            margin-top: 4px;
+        }
+
+        .s2-content {
+            padding: 16px;
+            padding-bottom: 120px;
+        }
+
+        .alert {
+            background: #FFFDE7;
+            padding: 12px 14px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .alert-emoji {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        .alert-text {
+            font-size: 13px;
+            font-weight: 800;
+            color: #FFD520;
+            letter-spacing: 0.2px;
+        }
+
+        .message {
+            background: #f9f9f9;
+            padding: 14px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        .message-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 6px;
+        }
+
+        .message-text {
+            font-size: 12px;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .metric {
+            background: #f0f0f0;
+            padding: 12px;
+            border-radius: 10px;
+        }
+
+        .metric-icon {
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .metric-label {
+            font-size: 9px;
+            color: #888;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 14px;
+            font-weight: 800;
+            color: #1a1a1a;
+        }
+
+        .metric-sub {
+            font-size: 10px;
+            color: #aaa;
+            margin-top: 2px;
+        }
+
+        /* ===== SCREEN 3 ===== */
+        .s3-header {
+            background: #1a1a1a;
+            color: #fff;
+            padding: 24px 16px;
+            text-align: center;
+        }
+
+        .badge-circle {
+            width: 80px;
+            height: 80px;
+            background: #FFD520;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            margin: 0 auto 12px;
+        }
+
+        .s3-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #FFD520;
+            margin-bottom: 6px;
+        }
+
+        .s3-subtitle {
+            font-size: 13px;
+            color: #fff;
+            margin-bottom: 2px;
+        }
+
+        .s3-note {
+            font-size: 11px;
+            color: #aaa;
+        }
+
+        .s3-content {
+            padding: 16px;
+            padding-bottom: 120px;
+        }
+
+        .captain-card {
+            background: #f0f0f0;
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .captain-name {
+            font-size: 16px;
+            font-weight: 800;
+            color: #1a1a1a;
+            margin-bottom: 4px;
+        }
+
+        .captain-location {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        .captain-rating {
+            font-size: 11px;
+            color: #888;
+        }
+
+        /* ===== BUTTONS ===== */
+        .button-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 100px;
+            background: linear-gradient(to top, #fff 50%, rgba(255,255,255,0.95));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 16px 24px 16px;
+            z-index: 150;
+            pointer-events: none;
+        }
+
+        .button {
+            width: 100%;
+            max-width: 343px;
+            padding: 18px;
+            background: #FFD520;
+            color: #1a1a1a;
+            border: none;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 10px 28px rgba(255, 213, 32, 0.25);
+            pointer-events: all;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            transition: all 0.3s ease;
+        }
+
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 36px rgba(255, 213, 32, 0.35);
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 70px;
+            left: 16px;
+            background: none;
+            color: #FFD520;
+            border: none;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 80;
+            padding: 8px;
+        }
+
+        .leaflet-control-attribution {
+            display: none !important;
+        }
+
+        .leaflet-top, .leaflet-bottom {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone">
+        <div class="notch"></div>
+        <div class="home-indicator"></div>
+
+        <!-- SCREEN 1: PLAN -->
+        <div class="screen active" id="s1">
+            <div class="status-bar">
+                <div class="status-left"><span>9:41</span></div>
+                <div class="status-right">
+                    <span>📶</span>
+                    <div class="battery"><div class="battery-fill"></div></div>
+                </div>
+            </div>
+            <div class="s1-header">YOUR BEST ROUTE TODAY</div>
+            <div class="content s1-content">
+                <div class="card">
+                    <div class="route">
+                        <div class="route-item">
+                            <div class="icon">🚴</div>
+                            <div class="time">8</div>
+                            <div class="label">mins</div>
+                        </div>
+                        <div class="arrow">→</div>
+                        <div class="route-item">
+                            <div class="icon">🚆</div>
+                            <div class="label">Blue Line</div>
+                            <div class="time">22</div>
+                            <div class="label">mins</div>
+                        </div>
+                        <div class="arrow">→</div>
+                        <div class="route-item">
+                            <div class="icon">🚗</div>
+                            <div class="time">6</div>
+                            <div class="label">mins</div>
+                        </div>
+                    </div>
+                    <div class="summary">
+                        <div class="summary-item">
+                            <div class="summary-label">Total Time</div>
+                            <div class="summary-value">36 min</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-label">Total Cost</div>
+                            <div class="summary-value yellow">₹125.50</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pricing">
+                    <div class="pricing-title">💳 Pricing</div>
+                    <div class="pricing-item"><span>🚴 Bike</span><span>₹30.00</span></div>
+                    <div class="pricing-item"><span>🚆 Metro</span><span>₹60.00</span></div>
+                    <div class="pricing-item"><span>🚗 Auto</span><span>₹35.50</span></div>
+                </div>
+
+                <div class="map-box"><div id="map1" style="width:100%;height:100%;"></div></div>
+
+                <div class="badge">✓ HIGH-RELIABILITY: 6 MIN CONNECTION BUFFER</div>
+                <div class="footer-text">Metro schedules are live</div>
+            </div>
+            <div class="button-bar"><button class="button" onclick="show(1)">START SECURE JOURNEY</button></div>
+        </div>
+
+        <!-- SCREEN 2: SHIELD -->
+        <div class="screen" id="s2">
+            <div class="status-bar" style="flex-direction: column; align-items: flex-start; padding: 12px 16px; gap: 10px; height: auto;">
+                <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
+                    <button class="back-btn" onclick="show(0)" style="position: relative; top: 0; left: 0; padding: 6px 10px; margin: 0; cursor: pointer; z-index: 50;">← Back</button>
+                    <div class="status-right">
+                        <span>📶</span>
+                        <div class="battery"><div class="battery-fill"></div></div>
+                    </div>
+                </div>
+                <div style="width: 100%;">
+                    <div class="progress-label">Approaching Station • Exit in 2 Stops</div>
+                    <div class="progress-bar"><div class="progress-fill"></div></div>
+                    <div class="progress-eta">ETA: 10:05 AM (was 10:00 AM)</div>
+                </div>
+            </div>
+            <div class="content s2-content">
+                <div class="map-box"><div id="map2" style="width:100%;height:100%;"></div></div>
+                <div class="alert">
+                    <div class="alert-emoji">😊</div>
+                    <div class="alert-text">WE'RE ON IT! ✓</div>
+                </div>
+                <div class="message">
+                    <div class="message-title">🚨 Traffic Detected</div>
+                    <div class="message-text">We've auto-updated your Captain's GPS to Station B. You'll catch your 9:15 AM metro.</div>
+                </div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="metric-icon">⏰</div>
+                        <div class="metric-label">ETA</div>
+                        <div class="metric-value">10:05 AM</div>
+                        <div class="metric-sub">was 10:00 AM</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-icon">🚴</div>
+                        <div class="metric-label">Vehicle</div>
+                        <div class="metric-value">Bike</div>
+                        <div class="metric-sub">KA01AB1234</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-icon">📍</div>
+                        <div class="metric-label">Distance</div>
+                        <div class="metric-value">5.2 km</div>
+                        <div class="metric-sub">via Ring Road</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-icon">👤</div>
+                        <div class="metric-label">Captain</div>
+                        <div class="metric-value">Rajesh K.</div>
+                        <div class="metric-sub">⭐ 4.9</div>
+                    </div>
+                </div>
+            </div>
+            <div class="button-bar"><button class="button" onclick="show(2)">GOT IT</button></div>
+        </div>
+
+        <!-- SCREEN 3: HANDOFF -->
+        <div class="screen" id="s3">
+            <button class="back-btn" onclick="show(1)">← Back</button>
+            <div class="status-bar">
+                <div class="status-left"><span>9:41</span></div>
+                <div class="status-right">
+                    <span>📶</span>
+                    <div class="battery"><div class="battery-fill"></div></div>
+                </div>
+            </div>
+            <div class="s3-header">
+                <div class="badge-circle">✓</div>
+                <div class="s3-title">HANDOFF READY!</div>
+                <div class="s3-subtitle">Your Captain is ready</div>
+                <div class="s3-note">One seamless journey</div>
+            </div>
+            <div class="content s3-content">
+                <div class="captain-card">
+                    <div style="font-size:24px;margin-bottom:8px;">👤</div>
+                    <div class="captain-name">Captain Arpit</div>
+                    <div class="captain-location">Waiting at Exit Gate 3</div>
+                    <div class="captain-rating">⭐ 4.8 rating • 2 years</div>
+                </div>
+                <div class="map-box"><div id="map3" style="width:100%;height:100%;"></div></div>
+                <div style="text-align:center;color:#999;font-size:12px;line-height:1.6;">Notify captain when you're exiting the platform.</div>
+            </div>
+            <div class="button-bar"><button class="button" onclick="show(0)">NOTIFY CAPTAIN</button></div>
+        </div>
+    </div>
+
+    <script>
+        window.mapCache = {};
+
+        function initMap(id, coords, zoom, routes) {
+            if (window.mapCache[id]) {
+                window.mapCache[id].invalidateSize();
+                return;
+            }
+
+            let map = L.map(id, {zoomControl: false, dragging: false, scrollWheelZoom: false}).setView(coords, zoom);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            
+            routes.forEach(route => {
+                if (route.type === 'line') {
+                    L.polyline(route.coords, {color: route.color, weight: 5}).addTo(map);
+                } else if (route.type === 'marker') {
+                    L.circleMarker(route.coords, {radius: 6, color: route.color, weight: 2, fillColor: route.color}).addTo(map);
+                }
+            });
+
+            window.mapCache[id] = map;
+        }
+
+        function show(n) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.screen')[n].classList.add('active');
+            
+            setTimeout(() => {
+                if (n === 0) {
+                    initMap('map1', [28.525, 77.186], 13, [
+                        {type: 'line', coords: [[28.525, 77.186], [28.634, 77.220]], color: '#FFD520'},
+                        {type: 'marker', coords: [28.525, 77.186], color: '#1a1a1a'},
+                        {type: 'marker', coords: [28.634, 77.220], color: '#FFD520'}
+                    ]);
+                } else if (n === 1) {
+                    initMap('map2', [28.575, 77.200], 14, [
+                        {type: 'line', coords: [[28.575, 77.190], [28.585, 77.195], [28.615, 77.208]], color: '#FFD520'},
+                        {type: 'marker', coords: [28.575, 77.190], color: '#1a1a1a'},
+                        {type: 'marker', coords: [28.615, 77.208], color: '#FFD520'}
+                    ]);
+                } else if (n === 2) {
+                    initMap('map3', [28.634, 77.220], 16, [
+                        {type: 'marker', coords: [28.634, 77.220], color: '#FFD520'}
+                    ]);
+                }
+            }, 150);
+        }
+
+        window.addEventListener('load', () => show(0));
+    </script>
+</body>
+</html>
